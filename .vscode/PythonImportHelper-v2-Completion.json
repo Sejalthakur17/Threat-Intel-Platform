@@ -281,7 +281,7 @@
         "kind": 2,
         "importPath": "app.app",
         "description": "app.app",
-        "peekOfCode": "def metrics():\n    \"\"\"Prometheus scrape endpoint\"\"\"\n    return generate_latest(), 200, {\"Content-Type\": CONTENT_TYPE_LATEST}\n@app.route(\"/health\")\ndef health():\n    return jsonify({\"status\": \"ok\", \"time\": datetime.utcnow().isoformat()})\n# ── STARTUP ──────────────────────────────────────────────────────────────────\nif __name__ == \"__main__\":\n    time.sleep(5)                          # wait for postgres to be ready\n    init_db()",
+        "peekOfCode": "def metrics():\n    \"\"\"Prometheus scrape endpoint\"\"\"\n    try:\n        conn = get_db()\n        cur  = conn.cursor()\n        cur.execute(\"SELECT COUNT(*) FROM iocs\")\n        IOC_COUNT.set(cur.fetchone()[0])\n        cur.close()\n        conn.close()\n    except Exception:",
         "detail": "app.app",
         "documentation": {}
     },
