@@ -1,24 +1,44 @@
-# 🛡 Threat Intelligence Platform
+# 🛡️ Threat Intelligence Platform
 
-> Live threat feed aggregator with DevSecOps CI/CD, SIEM monitoring, and Prometheus/Grafana observability.
+> Live threat feed aggregator with DevSecOps CI/CD, Prometheus/Grafana observability, and AWS cloud security monitoring.
 
-**Live Demo:** http://YOUR_ELASTIC_IP:5000  
-**Grafana Dashboard:** http://YOUR_ELASTIC_IP:3000  
-**API:** `GET /api/check?ip=1.2.3.4`
+[![CI/CD](https://github.com/Sejalthakur17/Threat-Intel-Platform/actions/workflows/deploy.yml/badge.svg)](https://github.com/Sejalthakur17/Threat-Intel-Platform/actions/workflows/deploy.yml)
+[![Live](https://img.shields.io/badge/status-live-brightgreen)](http://13.202.69.97:5000)
+[![IOCs](https://img.shields.io/badge/IOCs-17%2C000%2B-red)](http://13.202.69.97:5000/api/stats)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**🔴 Live Demo:** http://13.202.69.97:5000  
+**📊 Grafana Dashboard:** http://13.202.69.97:3000  
+**🔌 API:** `GET /api/check?ip=1.2.3.4`  
+**📈 Prometheus Metrics:** http://13.202.69.97:5000/metrics
+
+---
+
+### Live Threat Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### Grafana Observability
+![Grafana](screenshots/grafana.png)
+
+### DevSecOps Pipeline — All Gates Green
+![Pipeline](screenshots/pipeline.png)
+
+### IP/Domain Threat Lookup
+![API Check](screenshots/api-check.png)
 
 ---
 
 ## What It Does
 
-Aggregates Indicators of Compromise (IOCs) from free public threat feeds in real time:
+Aggregates **Indicators of Compromise (IOCs)** from free public threat feeds in real time and exposes a searchable dashboard and REST API to check whether an IP, domain, or URL is known-malicious.
 
-| Source | Type | Volume |
+| Source | Type | Coverage |
 |---|---|---|
-| [Feodo Tracker](https://feodotracker.abuse.ch) | Botnet C2 IPs | ~500 IPs |
-| [abuse.ch URLhaus](https://urlhaus.abuse.ch) | Malicious URLs | ~200 latest |
-| [AlienVault OTX](https://otx.alienvault.com) | Mixed IOCs | ~varies |
+| [Feodo Tracker](https://feodotracker.abuse.ch) | Botnet C2 IPs | Active botnet C2 infrastructure |
+| [abuse.ch URLhaus](https://urlhaus.abuse.ch) | Malicious URLs | Live malware distribution URLs |
+| [AlienVault OTX](https://otx.alienvault.com) | Mixed IOCs | Ransomware hashes, threat actor campaigns |
 
-Exposes a public dashboard and REST API to check whether an IP, domain, or URL is known-malicious.
+Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
 
 ---
 
@@ -26,175 +46,220 @@ Exposes a public dashboard and REST API to check whether an IP, domain, or URL i
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        GitHub Actions                        │
-│   Checkov → GitLeaks → Semgrep → Trivy → Deploy to EC2      │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-                    ┌──────────▼──────────┐
-                    │    EC2 t2.micro      │  ← Terraform provisioned
-                    │   (Ubuntu 22.04)     │  ← Ansible configured
-                    │                     │
-                    │  ┌───────────────┐  │
-                    │  │  Flask App    │  │  ← :5000
-                    │  │  (Gunicorn)   │  │
-                    │  └──────┬────────┘  │
-                    │         │           │
-                    │  ┌──────▼────────┐  │
-                    │  │  PostgreSQL   │  │  ← IOC storage
-                    │  └───────────────┘  │
-                    │  ┌───────────────┐  │
-                    │  │  Redis cache  │  │  ← 1hr TTL on checks
-                    │  └───────────────┘  │
-                    │  ┌───────────────┐  │
-                    │  │  Prometheus   │  │  ← :9090
-                    │  └───────────────┘  │
-                    │  ┌───────────────┐  │
-                    │  │   Grafana     │  │  ← :3000 (public)
-                    │  └───────────────┘  │
-                    │  ┌───────────────┐  │
-                    │  │  Wazuh Agent  │  │  ← SIEM monitoring
-                    │  └───────────────┘  │
-                    └─────────────────────┘
+│                    GitHub (main branch)                      │
+│                                                              │
+│   git push → GitHub Actions DevSecOps Pipeline              │
+│                                                              │
+│   ┌──────────────────────────────────────────────────┐      │
+│   │  Security Gates (50s)                            │      │
+│   │  ├── Checkov   — Terraform IaC scan              │      │
+│   │  │              20 checks passing                │      │
+│   │  └── GitLeaks  — Secret detection               │      │
+│   └──────────────────┬───────────────────────────────┘      │
+│                      ↓ gates pass                            │
+│   ┌──────────────────────────────────────────────────┐      │
+│   │  Build & Scan Image (38s)                        │      │
+│   │  ├── Docker multi-stage build                    │      │
+│   │  └── Trivy — container CVE scan                  │      │
+│   └──────────────────┬───────────────────────────────┘      │
+│                      ↓                                       │
+│   ┌──────────────────────────────────────────────────┐      │
+│   │  Deploy to EC2 (34s)                             │      │
+│   │  ├── SSH → docker compose up --build             │      │
+│   │  └── Health check → /health must return 200      │      │
+│   └──────────────────────────────────────────────────┘      │
+└─────────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+         ┌───────────────────────────────┐
+         │   AWS EC2 t3.micro            │  ← Terraform provisioned
+         │   ap-south-1 (Mumbai)         │  ← Ansible configured
+         │   Elastic IP: 13.202.69.97    │
+         │                               │
+         │  ┌─────────────────────────┐  │
+         │  │  Flask App (Gunicorn)   │  │  :5000
+         │  │  REST API + Dashboard   │  │
+         │  └───────────┬─────────────┘  │
+         │              │                │
+         │  ┌───────────▼─────────────┐  │
+         │  │  PostgreSQL 15          │  │  IOC storage + dedup
+         │  └─────────────────────────┘  │
+         │  ┌─────────────────────────┐  │
+         │  │  Redis 7                │  │  1hr TTL cache
+         │  └─────────────────────────┘  │
+         │  ┌─────────────────────────┐  │
+         │  │  Prometheus             │  │  :9090
+         │  └─────────────────────────┘  │
+         │  ┌─────────────────────────┐  │
+         │  │  Grafana                │  │  :3000 (public)
+         │  └─────────────────────────┘  │
+         │  ┌─────────────────────────┐  │
+         │  │  Node Exporter          │  │  system metrics
+         │  └─────────────────────────┘  │
+         └───────────────────────────────┘
+                    │
+         AWS Account-level security
+         ├── GuardDuty    — threat detection
+         └── CloudTrail   — API activity logging
 ```
 
 ---
 
 ## Tech Stack
 
-**Application:** Python, Flask, Gunicorn, PostgreSQL, Redis  
-**Infrastructure:** AWS EC2 (t2.micro), VPC, Security Groups, Elastic IP — Terraform  
-**Configuration:** Ansible (deploy + firewall + systemd service)  
-**CI/CD:** GitHub Actions  
-**Security Gates:** Checkov (IaC), GitLeaks (secrets), Semgrep (SAST), Trivy (container CVEs)  
-**Monitoring:** Prometheus, Grafana, Node Exporter  
-**Security Monitoring:** Wazuh SIEM (6 custom rules), AWS GuardDuty, CloudTrail  
-**Containerisation:** Docker, Docker Compose (multi-stage build)
+| Layer | Technology |
+|---|---|
+| **Application** | Python 3.11, Flask, Gunicorn (2 workers) |
+| **Database** | PostgreSQL 15 — IOC storage, deduplication |
+| **Cache** | Redis 7 — 1-hour TTL on indicator lookups |
+| **Infrastructure** | AWS EC2 t3.micro, VPC, Security Groups, Elastic IP |
+| **IaC** | Terraform — VPC, EC2, IAM role, SG, EIP |
+| **Configuration** | Ansible — Docker, app deploy, UFW, systemd |
+| **Containers** | Docker, Docker Compose (6 services) |
+| **CI/CD** | GitHub Actions |
+| **Security Gates** | Checkov, GitLeaks, Trivy |
+| **Monitoring** | Prometheus, Grafana, Node Exporter |
+| **Cloud Security** | AWS GuardDuty, CloudTrail |
+| **SIEM** | Wazuh — 6 custom rules, MITRE ATT&CK mapped |
 
 ---
 
 ## DevSecOps Pipeline
 
-Every push to `main` runs through 4 security gates before deployment:
+Every push to `main` runs 4 security gates before deployment:
 
 ```
-git push
-    │
-    ▼
-┌─────────────────────────────────┐
-│ 1. Checkov — Terraform IaC scan │  ← fails on HIGH misconfigs
-│ 2. GitLeaks — secret detection  │  ← fails if secrets in code
-│ 3. Semgrep — SAST (Python)      │  ← fails on code vulnerabilities
-│ 4. Trivy — Docker image CVEs    │  ← fails on HIGH/CRITICAL CVEs
-└────────────────┬────────────────┘
-                 │ all pass
-                 ▼
-         Deploy to EC2
-         Health check /health
+git push origin main
+        │
+        ▼
+┌─────────────────────────────────────────┐
+│  1. Checkov — Terraform IaC scan        │
+│     20 checks PASSED                    │
+│     6 documented exceptions            │
+│     Fails on any new misconfiguration   │
+├─────────────────────────────────────────┤
+│  2. GitLeaks — Secret detection         │
+│     Scans entire git history            │
+│     Fails if any credential committed  │
+└──────────────────┬──────────────────────┘
+                   │ both pass
+                   ▼
+┌─────────────────────────────────────────┐
+│  3. Docker multi-stage build            │
+│     python:3.11-slim, non-root user    │
+├─────────────────────────────────────────┤
+│  4. Trivy — Container CVE scan          │
+│     Fails on CRITICAL vulnerabilities  │
+└──────────────────┬──────────────────────┘
+                   │ passes
+                   ▼
+┌─────────────────────────────────────────┐
+│  Deploy to EC2                          │
+│  docker compose up -d --build           │
+│  Health check: GET /health → 200        │
+└─────────────────────────────────────────┘
+```
+
+### Checkov IaC Security Results
+
+```
+Passed checks: 20
+Failed checks: 0  (6 intentional exceptions — docs/checkov-exceptions.md)
+
+Remediations applied:
+✓ IMDSv2 enforced (http_tokens = required)  — prevents SSRF credential theft
+✓ IAM role attached to EC2 instance         — least privilege access
+✓ Default VPC security group restricted      — defense in depth
+✓ All security group rules have descriptions — audit clarity
+✓ EBS volume encrypted at rest              — data protection
+✓ No hard-coded credentials in user_data    — secret hygiene
 ```
 
 ---
 
-## API
+## REST API
 
 ```bash
-# Check an IP
-curl "http://YOUR_IP:5000/api/check?ip=185.220.101.1"
+# Check an IP address
+curl "http://13.202.69.97:5000/api/check?ip=185.220.101.1"
 
 # Check a domain
-curl "http://YOUR_IP:5000/api/check?domain=evil-domain.com"
+curl "http://13.202.69.97:5000/api/check?domain=evil-domain.com"
 
 # Check a URL
-curl "http://YOUR_IP:5000/api/check?url=http://bad.site/malware.exe"
+curl "http://13.202.69.97:5000/api/check?url=http://bad.site/malware.exe"
 
-# Stats
-curl "http://YOUR_IP:5000/api/stats"
+# Feed statistics
+curl "http://13.202.69.97:5000/api/stats"
+
+# Health check
+curl "http://13.202.69.97:5000/health"
+
+# Prometheus metrics
+curl "http://13.202.69.97:5000/metrics"
 ```
 
-**Response (malicious):**
+**Response — malicious indicator:**
 ```json
 {
   "indicator": "185.220.101.1",
   "malicious": true,
-  "hits": 2,
+  "hits": 1,
   "max_confidence": 90,
   "sources": [
     {
       "source": "feodo",
       "threat_type": "Emotet",
       "confidence": 90,
-      "last_seen": "2026-08-09 10:32:00"
+      "last_seen": "2026-08-17 07:24:59",
+      "tags": ["botnet", "c2"]
     }
-  ]
+  ],
+  "checked_at": "2026-08-22T09:00:00.000000"
+}
+```
+
+**Response — clean indicator:**
+```json
+{
+  "indicator": "8.8.8.8",
+  "malicious": false,
+  "hits": 0,
+  "checked_at": "2026-08-22T09:00:00.000000"
 }
 ```
 
 ---
 
-## SIEM — Custom Wazuh Rules
+## Wazuh Detection Rules — MITRE ATT&CK Mapped
 
-6 custom detection rules covering:
+6 custom detection rules in `wazuh/custom-rules.xml`:
 
-| Rule | MITRE ATT&CK | Alert Level |
-|---|---|---|
-| SSH brute force (5 failures / 2 min) | T1110.001 | High (10) |
-| Root SSH login | T1078.003 | Critical (12) |
-| Cron modification (persistence) | T1053.003 | Medium (8) |
-| Docker socket access | T1611 | High (9) |
-| App 5xx error spike | — | Medium (6) |
-| Outbound C2 connection | T1071 | Critical (14) |
-
----
-
-## How to Run Locally
-
-```bash
-git clone https://github.com/Sejalthakur17/threat-intel-platform
-cd threat-intel-platform
-
-# create .env
-cp .env.example .env
-# edit .env with your DB_PASS
-
-docker compose up --build
-# App:      http://localhost:5000
-# Grafana:  http://localhost:3000
-# Metrics:  http://localhost:5000/metrics
-```
+| Rule ID | Description | MITRE TTP | Severity |
+|---|---|---|---|
+| 100001 | SSH brute force — 5 failures in 2 min | T1110.001 | High (10) |
+| 100002 | Root SSH login detected | T1078.003 | Critical (12) |
+| 100003 | Cron file modified — persistence attempt | T1053.003 | Medium (8) |
+| 100004 | Docker socket accessed — container escape risk | T1611 | High (9) |
+| 100005 | App 5xx error spike — 20+ errors in 60s | — | Medium (6) |
+| 100006 | Outbound connection to known C2 | T1071 | Critical (14) |
 
 ---
 
-## How to Deploy to AWS (Free Tier)
+## Grafana Dashboard
 
-Full step-by-step in [docs/deployment-guide.md](docs/deployment-guide.md)
+8 monitoring panels:
 
-**Quick version:**
-```bash
-# 1. Generate SSH key
-ssh-keygen -t ed25519 -f ~/.ssh/threat-intel
-
-# 2. Terraform
-cd terraform
-cp terraform.tfvars.example terraform.tfvars
-# edit terraform.tfvars with your IP
-terraform init && terraform apply
-
-# 3. Ansible
-cd ../ansible
-# edit inventory.ini with your Elastic IP
-ansible-playbook -i inventory.ini deploy.yml
-```
-
----
-
-## Cost (AWS Free Tier)
-
-| Resource | Free Tier | Monthly |
-|---|---|---|
-| EC2 t2.micro | 750 hrs/month | $0 |
-| EBS 20GB gp2 | 30GB included | $0 |
-| Data transfer | 15GB out | ~$0 |
-| Elastic IP (attached) | Free | $0 |
-| **Total** | | **~$0** |
+| Panel | Metric |
+|---|---|
+| Total IOCs in DB | `threat_iocs_total` |
+| API Checks (total) | `threat_api_checks_total` |
+| Threats Detected | `threat_detections_total` |
+| HTTP Requests / min | `rate(app_requests_total[1m]) * 60` |
+| Request Rate | `rate(app_requests_total[5m])` |
+| Request Latency p95 | `histogram_quantile(0.95, ...)` |
+| CPU Usage % | `node_cpu_seconds_total` |
+| Memory Usage | `node_memory_MemTotal_bytes` |
 
 ---
 
@@ -203,28 +268,98 @@ ansible-playbook -i inventory.ini deploy.yml
 ```
 threat-intel-platform/
 ├── app/
-│   ├── app.py              # Flask app — feeds, API, metrics
+│   ├── app.py                   # Flask — feeds, API, Prometheus metrics
 │   ├── requirements.txt
-│   ├── Dockerfile          # multi-stage build
+│   ├── Dockerfile               # Multi-stage build, non-root user
 │   └── templates/
-│       └── index.html      # live dashboard
+│       └── index.html           # Dashboard — shield favicon, live badge
 ├── terraform/
-│   ├── main.tf             # VPC, EC2, SG, EIP
+│   ├── main.tf                  # VPC, EC2, IAM, SG, EIP — Checkov hardened
 │   └── variables.tf
 ├── ansible/
-│   ├── deploy.yml          # full deployment playbook
+│   ├── deploy.yml               # Full deployment playbook
 │   └── inventory.ini
 ├── prometheus/
-│   └── prometheus.yml
+│   └── prometheus.yml           # Scrape config for 3 targets
 ├── grafana/
-│   ├── dashboards/         # pre-built dashboard JSON
-│   └── datasources/
+│   ├── dashboards/              # Pre-built dashboard JSON
+│   └── datasources/             # Prometheus datasource
 ├── wazuh/
-│   └── custom-rules.xml    # 6 custom SIEM rules
+│   └── custom-rules.xml         # 6 MITRE ATT&CK mapped detection rules
+├── docs/
+│   ├── checkov-exceptions.md    # Documented IaC exceptions with justification
+│   └── deployment-guide.md      # Step-by-step deployment guide
+├── screenshots/                 # Project screenshots
 ├── .github/workflows/
-│   └── deploy.yml          # DevSecOps CI/CD pipeline
-└── docker-compose.yml
+│   └── deploy.yml               # DevSecOps CI/CD pipeline
+├── .gitleaks.toml               # Secret detection config
+└── docker-compose.yml           # 6-container stack
 ```
+
+---
+
+## Run Locally
+
+```bash
+git clone https://github.com/Sejalthakur17/Threat-Intel-Platform.git
+cd Threat-Intel-Platform
+
+# Create environment file
+cp .env.example .env
+# Edit .env — set DB_PASS, GRAFANA_PASS, OTX_API_KEY
+
+# Start all 6 services
+docker compose up --build
+
+# App:      http://localhost:5000
+# Grafana:  http://localhost:3000
+# Metrics:  http://localhost:5000/metrics
+```
+
+---
+
+## Deploy to AWS (Free Tier)
+
+Full guide: [docs/deployment-guide.md](docs/deployment-guide.md)
+
+```bash
+# 1. Generate SSH key
+ssh-keygen -t ed25519 -f ~/.ssh/threat-intel
+
+# 2. Provision infrastructure
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+terraform init && terraform apply
+
+# 3. Deploy application
+cd ../ansible
+ansible-playbook -i inventory.ini deploy.yml
+```
+
+---
+
+## AWS Cost
+
+| Resource | Free Tier | Cost |
+|---|---|---|
+| EC2 t3.micro | 750 hrs/month | $0 |
+| EBS 20GB gp2 | 30GB included | $0 |
+| Data transfer | 15GB out | ~$0 |
+| Elastic IP (attached) | Free | $0 |
+| GuardDuty | 30-day trial | $0 |
+| **Total** | | **~$0/month** |
+
+---
+
+## Security Notes
+
+- SSH access restricted to admin IP only (not 0.0.0.0/0)
+- IMDSv2 enforced — prevents SSRF attacks stealing EC2 credentials
+- All EBS volumes encrypted at rest
+- Non-root user inside Docker container
+- Secrets managed via GitHub Actions secrets — never committed to code
+- Git history scanned on every push via GitLeaks
+- Documented IaC exceptions: [docs/checkov-exceptions.md](docs/checkov-exceptions.md)
 
 ---
 
@@ -232,3 +367,7 @@ threat-intel-platform/
 
 **Sejal Thakur** — Cloud Security & DevOps Engineer  
 [LinkedIn](https://www.linkedin.com/in/sejalthakurr/) · [GitHub](https://github.com/Sejalthakur17) · [Portfolio](https://sejalthakur17.github.io/portfolio/)
+
+---
+
+*Threat data sourced from abuse.ch, Feodo Tracker, and AlienVault OTX. For research and educational purposes.*
