@@ -99,7 +99,6 @@ Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
          └───────────────────────────────┘
                     │
          AWS Account-level security
-         ├── GuardDuty    — threat detection
          └── CloudTrail   — API activity logging
 ```
 
@@ -119,7 +118,7 @@ Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
 | **CI/CD** | GitHub Actions |
 | **Security Gates** | Checkov, GitLeaks, Trivy |
 | **Monitoring** | Prometheus, Grafana, Node Exporter |
-| **Cloud Security** | AWS GuardDuty, CloudTrail |
+| **Cloud Security** | CloudTrail |
 | **SIEM** | Wazuh — 6 custom rules, MITRE ATT&CK mapped |
 
 ---
@@ -346,7 +345,6 @@ ansible-playbook -i inventory.ini deploy.yml
 | EBS 20GB gp2 | 30GB included | $0 |
 | Data transfer | 15GB out | ~$0 |
 | Elastic IP (attached) | Free | $0 |
-| GuardDuty | 30-day trial | $0 |
 | **Total** | | **~$0/month** |
 
 ---
