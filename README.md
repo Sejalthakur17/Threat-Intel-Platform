@@ -15,13 +15,13 @@
 ---
 
 ### Live Threat Dashboard
-![Dashboard](Screenshots/Threat Intelligence App.png)
+![Dashboard](Screenshots/dashboard.png)
 
 ### Grafana Observability
-![Grafana](Screenshots/Grafana Dashboard.png)
+![Grafana](Screenshots/grafana.png)
 
 ### DevSecOps Pipeline — All Gates Green
-![Pipeline](Screenshots/Github Actions.png)
+![Pipeline](Screenshots/pipeline.png)
 
 ### IP/Domain Threat Lookup
 ![API Check](Screenshots/api.png)
