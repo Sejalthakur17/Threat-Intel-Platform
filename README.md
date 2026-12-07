@@ -1,20 +1,23 @@
 # 🛡️ Threat Intelligence Platform
 
-> Live threat feed aggregator with DevSecOps CI/CD, Prometheus/Grafana observability, and AWS cloud security monitoring.
+> Threat feed aggregator with DevSecOps CI/CD, Prometheus/Grafana observability, and AWS cloud security monitoring.
 
 [![CI/CD](https://github.com/Sejalthakur17/Threat-Intel-Platform/actions/workflows/deploy.yml/badge.svg)](https://github.com/Sejalthakur17/Threat-Intel-Platform/actions/workflows/deploy.yml)
-[![Live](https://img.shields.io/badge/status-live-brightgreen)](http://13.202.69.97:5000)
-[![IOCs](https://img.shields.io/badge/IOCs-17%2C000%2B-red)](http://13.202.69.97:5000/api/stats)
+![Status](https://img.shields.io/badge/status-stopped%20to%20save%20cost-lightgrey)
+![IOCs](https://img.shields.io/badge/IOCs-17%2C000%2B-red)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**🔴 Live Demo:** http://13.202.69.97:5000  
-**📊 Grafana Dashboard:** http://13.202.69.97:3000  
-**🔌 API:** `GET /api/check?ip=1.2.3.4`  
-**📈 Prometheus Metrics:** http://13.202.69.97:5000/metrics
+## Project status
+
+The EC2 instance is **stopped to save AWS cost**, so the live demo, Grafana dashboard and API endpoints are currently offline. The screenshots below were taken while the stack was running. The full stack can be started again on request, or redeployed from the Terraform and Ansible code in this repo.
+
+The deploy job of the CI/CD pipeline is switched off while the instance is stopped. It only runs when the repository variable `DEPLOY_ENABLED` is set to `true`, so pushes still run the security checks and the image build and scan.
+
+**🔌 API:** `GET /api/check?ip=1.2.3.4`
 
 ---
 
-### Live Threat Dashboard
+### Threat Dashboard
 ![Dashboard](Screenshots/dashboard.png)
 
 ### Grafana Observability
@@ -30,7 +33,7 @@
 
 ## What It Does
 
-Aggregates **Indicators of Compromise (IOCs)** from free public threat feeds in real time and exposes a searchable dashboard and REST API to check whether an IP, domain, or URL is known-malicious.
+Aggregates **Indicators of Compromise (IOCs)** from free public threat feeds and exposes a searchable dashboard and REST API to check whether an IP, domain, or URL is known-malicious.
 
 | Source | Type | Coverage |
 |---|---|---|
@@ -38,7 +41,7 @@ Aggregates **Indicators of Compromise (IOCs)** from free public threat feeds in 
 | [abuse.ch URLhaus](https://urlhaus.abuse.ch) | Malicious URLs | Live malware distribution URLs |
 | [AlienVault OTX](https://otx.alienvault.com) | Mixed IOCs | Ransomware hashes, threat actor campaigns |
 
-Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
+While the instance is running, feeds sync automatically every 6 hours via cron and the IOC count grows over time.
 
 ---
 
@@ -74,10 +77,10 @@ Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
          ┌───────────────────────────────┐
          │   AWS EC2 t3.micro            │  ← Terraform provisioned
          │   ap-south-1 (Mumbai)         │  ← Ansible configured
-         │   Elastic IP: 13.202.69.97    │
+         │   Elastic IP                  │
          │                               │
          │  ┌─────────────────────────┐  │
-         │  │  Flask App (Gunicorn)   │  │  :5000
+         │  │  Flask App (Gunicorn)   │  │  :5000 (public)
          │  │  REST API + Dashboard   │  │
          │  └───────────┬─────────────┘  │
          │              │                │
@@ -88,10 +91,10 @@ Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
          │  │  Redis 7                │  │  1hr TTL cache
          │  └─────────────────────────┘  │
          │  ┌─────────────────────────┐  │
-         │  │  Prometheus             │  │  :9090
+         │  │  Prometheus             │  │  :9090 (admin IP only)
          │  └─────────────────────────┘  │
          │  ┌─────────────────────────┐  │
-         │  │  Grafana                │  │  :3000 (public)
+         │  │  Grafana                │  │  :3000 (admin IP only)
          │  └─────────────────────────┘  │
          │  ┌─────────────────────────┐  │
          │  │  Node Exporter          │  │  system metrics
@@ -116,7 +119,7 @@ Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
 | **Configuration** | Ansible — Docker, app deploy, UFW, systemd |
 | **Containers** | Docker, Docker Compose (6 services) |
 | **CI/CD** | GitHub Actions |
-| **Security Gates** | Checkov, GitLeaks, Trivy |
+| **Security Checks** | Checkov, GitLeaks, Trivy |
 | **Monitoring** | Prometheus, Grafana, Node Exporter |
 | **Cloud Security** | CloudTrail |
 | **SIEM** | Wazuh — 6 custom rules, MITRE ATT&CK mapped |
@@ -125,7 +128,7 @@ Feeds sync automatically every 6 hours via cron. IOC count grows continuously.
 
 ## DevSecOps Pipeline
 
-Every push to `main` runs 4 security gates before deployment:
+Every push to `main` runs these checks before deployment. Checkov and GitLeaks fail the build on findings. Trivy reports image vulnerabilities but does not block the pipeline:
 
 ```
 git push origin main
@@ -148,7 +151,8 @@ git push origin main
 │     python:3.11-slim, non-root user    │
 ├─────────────────────────────────────────┤
 │  4. Trivy — Container CVE scan          │
-│     Fails on CRITICAL vulnerabilities  │
+│     Reports CRITICAL vulnerabilities   │
+│     (report only, does not block)      │
 └──────────────────┬──────────────────────┘
                    │ passes
                    ▼
@@ -156,6 +160,7 @@ git push origin main
 │  Deploy to EC2                          │
 │  docker compose up -d --build           │
 │  Health check: GET /health → 200        │
+│  (runs only if DEPLOY_ENABLED = true)   │
 └─────────────────────────────────────────┘
 ```
 
@@ -178,24 +183,26 @@ Remediations applied:
 
 ## REST API
 
+Replace `<EC2-IP>` with the address of your running instance.
+
 ```bash
 # Check an IP address
-curl "http://13.202.69.97:5000/api/check?ip=185.220.101.1"
+curl "http://<EC2-IP>:5000/api/check?ip=185.220.101.1"
 
 # Check a domain
-curl "http://13.202.69.97:5000/api/check?domain=evil-domain.com"
+curl "http://<EC2-IP>:5000/api/check?domain=evil-domain.com"
 
 # Check a URL
-curl "http://13.202.69.97:5000/api/check?url=http://bad.site/malware.exe"
+curl "http://<EC2-IP>:5000/api/check?url=http://bad.site/malware.exe"
 
 # Feed statistics
-curl "http://13.202.69.97:5000/api/stats"
+curl "http://<EC2-IP>:5000/api/stats"
 
 # Health check
-curl "http://13.202.69.97:5000/health"
+curl "http://<EC2-IP>:5000/health"
 
 # Prometheus metrics
-curl "http://13.202.69.97:5000/metrics"
+curl "http://<EC2-IP>:5000/metrics"
 ```
 
 **Response — malicious indicator:**
@@ -288,7 +295,7 @@ threat-intel-platform/
 ├── docs/
 │   ├── checkov-exceptions.md    # Documented IaC exceptions with justification
 │   └── deployment-guide.md      # Step-by-step deployment guide
-├── screenshots/                 # Project screenshots
+├── Screenshots/                 # Project screenshots
 ├── .github/workflows/
 │   └── deploy.yml               # DevSecOps CI/CD pipeline
 ├── .gitleaks.toml               # Secret detection config
@@ -317,7 +324,7 @@ docker compose up --build
 
 ---
 
-## Deploy to AWS (Free Tier)
+## Deploy to AWS
 
 Full guide: [docs/deployment-guide.md](docs/deployment-guide.md)
 
@@ -339,19 +346,22 @@ ansible-playbook -i inventory.ini deploy.yml
 
 ## AWS Cost
 
-| Resource | Free Tier | Cost |
-|---|---|---|
-| EC2 t3.micro | 750 hrs/month | $0 |
-| EBS 20GB gp2 | 30GB included | $0 |
-| Data transfer | 15GB out | ~$0 |
-| Elastic IP (attached) | Free | $0 |
-| **Total** | | **~$0/month** |
+This stack is not free to leave running. Check current AWS pricing, because what you pay depends on your account's free tier or credits.
+
+| Resource | Cost note |
+|---|---|
+| EC2 t3.micro | Billed per hour while running, unless free tier or credits cover it |
+| EBS 20GB gp2 | Billed while the volume exists, including when the instance is stopped |
+| Elastic IP / public IPv4 | AWS charges for public IPv4 addresses, including when attached |
+
+To avoid ongoing cost, stop the instance, or run `terraform destroy` when the stack is not needed.
 
 ---
 
 ## Security Notes
 
-- SSH access restricted to admin IP only (not 0.0.0.0/0)
+- The SSH source range is set by the `my_ip` Terraform variable. Restrict it to your own IP rather than `0.0.0.0/0` for any real deployment
+- Prometheus (9090) and Grafana (3000) are limited to the admin IP in the security group
 - IMDSv2 enforced — prevents SSRF attacks stealing EC2 credentials
 - All EBS volumes encrypted at rest
 - Non-root user inside Docker container
